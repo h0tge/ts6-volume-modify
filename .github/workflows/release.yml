@@ -1,0 +1,38 @@
+name: Publish Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./addon.json').version")
+          TAG="v${VERSION}"
+          ONE_CLICK="dist/TS6-Volume-Unlock-One-Click-${VERSION}.zip"
+          UI_ONLY="dist/TS6-Volume-Unlock-UI-Only-${VERSION}.zip"
+
+          if [ ! -f "$ONE_CLICK" ] || [ ! -f "$UI_ONLY" ]; then
+            echo "Missing dist ZIPs for version ${VERSION}" >&2
+            exit 1
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ONE_CLICK" "$UI_ONLY" --clobber
+          else
+            gh release create "$TAG" "$ONE_CLICK" "$UI_ONLY" \
+              --title "$TAG" \
+              --generate-notes
+          fi

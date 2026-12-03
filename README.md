@@ -1,6 +1,6 @@
 # TS6 Per-User Volume Unlock
 
-**English** | [简体中文](README.zh-CN.md)
+**English** | [简体中文](README.zh-CN.md) | [**Download Latest Release (ZIP)**](https://github.com/h0tge/ts6-volume-modify/releases/latest)
 
 An unofficial local addon for **TeamSpeak 6.0.0-beta5.2, beta5.1, beta5, and beta4.1 on Windows x64** (with verified signature auto-adaptation for future compatible updates). It extends the per-user volume slider beyond the stock +10 dB range and adds precise numeric controls. The one-click package also patches two native gain limits that otherwise stop boosts above +30 dB.
 
