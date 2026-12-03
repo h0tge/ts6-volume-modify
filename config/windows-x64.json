@@ -1,5 +1,32 @@
 [
   {
+    "Version": "6.0.0-beta5.2",
+    "MainHash": "912462e03f0d61a90d390b45bedd4e0f",
+    "BinarySpecs": [
+      {
+        "Name": "TeamSpeak.exe",
+        "OriginalHash": "a9122f3fc1ec2e054e246f3010bdad38",
+        "PatchedHash": "511846ff3f434169da2ad22407a1c18f",
+        "Patches": [
+          { "Offset": "264D3", "Old": "89 C7 85 C0 0F 84 F6 05 00 00 89 F8", "New": "B8 00 00 00 00 89 C7 E9 F4 05 00 00" }
+        ]
+      },
+      {
+        "Name": "TeamSpeak.dll",
+        "OriginalHash": "a1939051bb191fe02ef6c2b8053ca62f",
+        "IntermediateHash": "c5ef55e76700a3bc3fe9e29553d66cbd",
+        "PatchedHash": "6e2ab9b6f0d33457e65d024e00b98517",
+        "Patches": [
+          { "Offset": "D06399", "Old": "32 DB", "New": "B3 01" },
+          { "Offset": "FC683A", "Old": "40 32 FF", "New": "40 B7 01" },
+          { "Offset": "21A357C", "Old": "F0 28 67 00", "New": "50 BC 57 00" },
+          { "Offset": "2178739", "Old": "00 00 00 42", "New": "00 00 7A 44" },
+          { "Offset": "2178767", "Old": "5D 6A 5A 00", "New": "55 B9 70 00" }
+        ]
+      }
+    ]
+  },
+  {
     "Version": "6.0.0-beta5.1",
     "MainHash": "e5b0d9063076515d826c82b690f8bc13",
     "BinarySpecs": [

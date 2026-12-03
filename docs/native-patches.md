@@ -9,6 +9,25 @@ Version-specific data lives in `config/windows-x64.json`. All offsets are hexade
 
 The addon-enabling EXE patch and the first two DLL patches come from [TS6AddonInstaller's patch data at commit 94ba4a3](https://github.com/Exopandora/TS6AddonInstaller/blob/94ba4a3bdbacc447f76bb7d52fb5eeb842e66ba3/src/main/resources/patches.json) (and subsequent signature-equivalent builds). The final three DLL patches implement this project's gain changes. No original TeamSpeak binaries are distributed.
 
+## Beta5.2 gain changes
+
+`6.0.0-beta5.2` keeps the same Vue 2 `ts-client-volume` component, `.client-fader`, `mm2db`/`db2mm`, `level-change-finished`, and `SetVolumeModifier`/`GetVolumeModifier` interfaces. Binary codegen changed in `TeamSpeak.exe` (non-REX `or eax, ebp` at `0x264E4`) and `TeamSpeak.dll` (inlined domain allowlist loop exiting via `xor bl, bl` at `0xD06399`, `dil` return register in file validation at `0xFC683A`, and updated stack frame offsets in the gain setter). Both the exact profile and signature auto-adaptation cover `beta5.2`.
+
+| DLL file offset | Original bytes | Replacement bytes | Purpose |
+| --- | --- | --- | --- |
+| `0x21A357C` | `F0 28 67 00` | `50 BC 57 00` | Change the RIP-relative operand of `comiss xmm6, [rip+disp32]` from 30.0f to an existing 60.0f constant (`0x271E1D0`). |
+| `0x2178739` | `00 00 00 42` | `00 00 7A 44` | Change the gain clamp's immediate fallback from 32.0f to 1000.0f. |
+| `0x2178767` | `5D 6A 5A 00` | `55 B9 70 00` | Change the RIP-relative operand of `comiss xmm1, [rip+disp32]` from 32.0f to an existing 1000.0f constant (`0x28830C0`). |
+
+| Beta5.2 file/state | MD5 |
+| --- | --- |
+| `html/client_ui/main.js` | `912462e03f0d61a90d390b45bedd4e0f` |
+| Original `TeamSpeak.exe` | `a9122f3fc1ec2e054e246f3010bdad38` |
+| Addon-enabled `TeamSpeak.exe` | `511846ff3f434169da2ad22407a1c18f` |
+| Original `TeamSpeak.dll` | `a1939051bb191fe02ef6c2b8053ca62f` |
+| Addon-enabled `TeamSpeak.dll` | `c5ef55e76700a3bc3fe9e29553d66cbd` |
+| Addon-enabled DLL with both gain limits raised | `6e2ab9b6f0d33457e65d024e00b98517` |
+
 ## Beta5.1 gain changes
 
 `6.0.0-beta5.1` keeps the same Vue 2 `ts-client-volume` component, `.client-fader`, `mm2db`/`db2mm`, `level-change-finished`, and `SetVolumeModifier`/`GetVolumeModifier` interfaces, as well as the same `TeamSpeak.exe` offset (`0x248D5`) as `beta5`.

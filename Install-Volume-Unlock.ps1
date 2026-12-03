@@ -224,8 +224,8 @@ function Get-AutoAdaptedExe([string]$path) {
     $sections = @(Read-PeSections $bytes 'TeamSpeak.exe')
     $textSection = Get-Section $sections '.text' 'TeamSpeak.exe'
 
-    $oldPattern = '\x89([\xC0-\xC7])\x85\xC0\x0F\x84....\x89[\xC0-\xFF]\x35\x00\x01\x0B\x80.\x09.\x75.\xFF\x15....\x3D\x01\x00\x0B\x80'
-    $newPattern = '\xB8\x00\x00\x00\x00\x89([\xC0-\xC7])\xE9....\x35\x00\x01\x0B\x80.\x09.\x75.\xFF\x15....\x3D\x01\x00\x0B\x80'
+    $oldPattern = '\x89([\xC0-\xC7])\x85\xC0\x0F\x84....\x89[\xC0-\xFF]\x35\x00\x01\x0B\x80[\x40-\x4F]?\x09.\x75.\xFF\x15....\x3D\x01\x00\x0B\x80'
+    $newPattern = '\xB8\x00\x00\x00\x00\x89([\xC0-\xC7])\xE9....\x35\x00\x01\x0B\x80[\x40-\x4F]?\x09.\x75.\xFF\x15....\x3D\x01\x00\x0B\x80'
     $oldMatches = @(Find-SectionMatches $bytes $textSection $oldPattern | Where-Object {
         $reg = $bytes[$_ + 1] - 0xC0
         ($bytes[$_ + 11] -band 0xC7) -eq 0xC0 -and (($bytes[$_ + 11] -shr 3) -band 7) -eq $reg
@@ -260,9 +260,9 @@ function Get-AutoAdaptedDll([string]$path) {
     $sections = @(Read-PeSections $bytes 'TeamSpeak.dll')
     $textSection = Get-Section $sections '.text' 'TeamSpeak.dll'
 
-    # 1. Domain validation check (JNZ 0x75 -> JZ 0x74)
+    # 1. Domain validation check (legacy JNZ 0x75 -> JZ 0x74, or beta5.2+ xor bl, bl 32 DB -> mov bl, 1 B3 01)
     $cmp1000 = [byte[]]@(0x00, 0x10, 0x00, 0x00)
-    $ytCandidates = @(Find-SectionMatches $bytes $textSection '\x45\x84.[\x74\x75].\x49\x83.\x08' | Where-Object {
+    $ytLegacyCandidates = @(Find-SectionMatches $bytes $textSection '\x45\x84.[\x74\x75].\x49\x83.\x08' | Where-Object {
         $hasCmp = $false
         $winStart = [Math]::Max(0, $_ - 64)
         for ($k = $winStart; $k -le $_ - 4; $k++) {
@@ -270,13 +270,33 @@ function Get-AutoAdaptedDll([string]$path) {
         }
         $hasCmp -and (Test-RipLeaString $sections $bytes $_ ($_ + 400) "youtube.com/`0")
     })
-    $domainPatchOff = (Assert-SingleMatch $ytCandidates 'TeamSpeak.dll domain check') + 3
+    $domainPatchMode = 'jnz'
+    if ($ytLegacyCandidates.Count -eq 1) {
+        $domainPatchOff = $ytLegacyCandidates[0] + 3
+    } elseif ($ytLegacyCandidates.Count -gt 1) {
+        throw "Could not uniquely locate TeamSpeak.dll domain check (found $($ytLegacyCandidates.Count) matches). No files were changed."
+    } else {
+        $latin1 = [System.Text.Encoding]::GetEncoding(28591)
+        $textSlice = $latin1.GetString($bytes, $textSection.Raw, $textSection.RawSize)
+        $domRx = [regex]::new('[\x48\x49]\x83.\x08.{4,16}\x75.(\x32\xDB|\xB3\x01)', [System.Text.RegularExpressions.RegexOptions]::Singleline)
+        $ytInlineCandidates = New-Object System.Collections.Generic.List[int]
+        foreach ($m in $domRx.Matches($textSlice)) {
+            $o = $textSection.Raw + $m.Index
+            if ((Test-RipLeaString $sections $bytes ($o - 300) $o "youtube.com`0") -and
+                (Test-RipLeaString $sections $bytes $o ($o + 400) "youtube.com/`0")) {
+                $ytInlineCandidates.Add($textSection.Raw + $m.Groups[1].Index)
+            }
+        }
+        $domainPatchOff = Assert-SingleMatch $ytInlineCandidates.ToArray() 'TeamSpeak.dll domain check'
+        $domainPatchMode = 'xor_bl'
+    }
 
-    # 2. File validation check (xor bl, bl 32 DB -> mov bl, 1 B3 01)
-    $fileCandidates = @(Find-SectionMatches $bytes $textSection '(?:\x32\xDB|\xB3\x01)[\x40-\x4F]?\xF6.\x01\x74\x44\x48\x8B\x94\x24..\x00\x00\x48\x83\xFA\x0F\x76\x36\x48\xFF\xC2' | Where-Object {
+    # 2. File validation check (xor bl, bl 32 DB -> mov bl, 1 B3 01, or xor dil, dil 40 32 FF -> mov dil, 1 40 B7 01)
+    $fileCandidates = @(Find-SectionMatches $bytes $textSection '(?:\x32\xDB|\xB3\x01|\x40\x32\xFF|\x40\xB7\x01)[\x40-\x4F]?\xF6.[\x01\x02]\x74.\x48\x8B\x94\x24..\x00\x00\x48\x83\xFA\x0F\x76' | Where-Object {
         Test-RipLeaString $sections $bytes ($_ - 400) $_ 'File validation failed for '
     })
     $filePatchOff = Assert-SingleMatch $fileCandidates 'TeamSpeak.dll file validation check'
+    $filePatchIsDil = ($bytes[$filePatchOff] -eq 0x40)
 
     # 3. decibel_to_volume upper limit (30.0f -> 60.0f)
     $dbCandidates = @(Find-SectionMatches $bytes $textSection '\x0F\x2F\x35...\x00\x0F\x86..\x00\x00\xBA\x01\x00\x00\x00' | Where-Object {
@@ -288,19 +308,29 @@ function Get-AutoAdaptedDll([string]$path) {
     $dbDispOff = (Assert-SingleMatch $dbCandidates 'TeamSpeak.dll decibel_to_volume limit') + 3
 
     # 4 & 5. Gain setter upper clamp (32.0f -> 1000.0f)
-    $gainPattern = '\xC7\x40\x9C....\xF3\x0F\x10\x05...\x00\xC7\x40\x98\x00\x00\x00\xC2\x48\x8D\x50\x98\x48\x8D\x40\x10\x0F\x2F\xC1\x48\x0F\x46\xD0\x48\x8D\x44\x24\x24\x0F\x2F\x0D...\x00\x48\x0F\x46\xC2'
-    $gainCandidates = @(Find-SectionMatches $bytes $textSection $gainPattern | Where-Object {
-        $negTarget = Resolve-RipTarget $sections $bytes ($_ + 11)
-        $posTarget = Resolve-RipTarget $sections $bytes ($_ + 45)
-        if ($negTarget -lt 0 -or $posTarget -lt 0 -or $negTarget + 4 -gt $bytes.Length -or $posTarget + 4 -gt $bytes.Length) { return $false }
-        $imm = [BitConverter]::ToSingle($bytes, $_ + 3)
+    $latin1 = [System.Text.Encoding]::GetEncoding(28591)
+    $textSlice = $latin1.GetString($bytes, $textSection.Raw, $textSection.RawSize)
+    $gainRx = [regex]::new('\xC7\x40.(....)\xF3\x0F\x10\x05(...\x00)\xC7\x40.\x00\x00\x00\xC2\x48\x8D..\x48\x8D.{2,6}\x0F\x2F\xC1\x48\x0F\x46.\x48\x8D.\x24\x24\x0F\x2F\x0D(...\x00)\x48\x0F\x46.', [System.Text.RegularExpressions.RegexOptions]::Singleline)
+    $gainCandidates = New-Object System.Collections.Generic.List[object]
+    foreach ($m in $gainRx.Matches($textSlice)) {
+        $immOff = $textSection.Raw + $m.Groups[1].Index
+        $negOff = $textSection.Raw + $m.Groups[2].Index
+        $posOff = $textSection.Raw + $m.Groups[3].Index
+        $negTarget = Resolve-RipTarget $sections $bytes $negOff
+        $posTarget = Resolve-RipTarget $sections $bytes $posOff
+        if ($negTarget -lt 0 -or $posTarget -lt 0 -or $negTarget + 4 -gt $bytes.Length -or $posTarget + 4 -gt $bytes.Length) { continue }
+        $imm = [BitConverter]::ToSingle($bytes, $immOff)
         $negVal = [BitConverter]::ToSingle($bytes, $negTarget)
         $posVal = [BitConverter]::ToSingle($bytes, $posTarget)
-        $negVal -eq -32.0 -and ($imm -eq 32.0 -or $imm -eq 1000.0) -and ($posVal -eq 32.0 -or $posVal -eq 1000.0)
-    })
-    $gainBase = Assert-SingleMatch $gainCandidates 'TeamSpeak.dll gain setter clamp'
-    $gainImmOff = $gainBase + 3
-    $gainDispOff = $gainBase + 45
+        if ($negVal -eq -32.0 -and ($imm -eq 32.0 -or $imm -eq 1000.0) -and ($posVal -eq 32.0 -or $posVal -eq 1000.0)) {
+            $gainCandidates.Add([pscustomobject]@{ ImmOff = $immOff; DispOff = $posOff })
+        }
+    }
+    if ($gainCandidates.Count -ne 1) {
+        throw "Could not uniquely locate TeamSpeak.dll gain setter clamp (found $($gainCandidates.Count) matches). No files were changed."
+    }
+    $gainImmOff = $gainCandidates[0].ImmOff
+    $gainDispOff = $gainCandidates[0].DispOff
 
     $const60Off = Find-RdataFloat $sections $bytes ([float]60.0) 'TeamSpeak.dll'
     $const1000Off = Find-RdataFloat $sections $bytes ([float]1000.0) 'TeamSpeak.dll'
@@ -309,9 +339,21 @@ function Get-AutoAdaptedDll([string]$path) {
     $imm1000 = [BitConverter]::GetBytes([float]1000.0)
 
     $changed = $false
-    if ($bytes[$domainPatchOff] -eq 0x75) { $bytes[$domainPatchOff] = 0x74; $changed = $true }
-    if ($bytes[$filePatchOff] -eq 0x32 -and $bytes[$filePatchOff + 1] -eq 0xDB) {
-        $bytes[$filePatchOff] = 0xB3; $bytes[$filePatchOff + 1] = 0x01; $changed = $true
+    if ($domainPatchMode -eq 'jnz') {
+        if ($bytes[$domainPatchOff] -eq 0x75) { $bytes[$domainPatchOff] = 0x74; $changed = $true }
+    } else {
+        if ($bytes[$domainPatchOff] -eq 0x32 -and $bytes[$domainPatchOff + 1] -eq 0xDB) {
+            $bytes[$domainPatchOff] = 0xB3; $bytes[$domainPatchOff + 1] = 0x01; $changed = $true
+        }
+    }
+    if ($filePatchIsDil) {
+        if ($bytes[$filePatchOff] -eq 0x40 -and $bytes[$filePatchOff + 1] -eq 0x32 -and $bytes[$filePatchOff + 2] -eq 0xFF) {
+            $bytes[$filePatchOff + 1] = 0xB7; $bytes[$filePatchOff + 2] = 0x01; $changed = $true
+        }
+    } else {
+        if ($bytes[$filePatchOff] -eq 0x32 -and $bytes[$filePatchOff + 1] -eq 0xDB) {
+            $bytes[$filePatchOff] = 0xB3; $bytes[$filePatchOff + 1] = 0x01; $changed = $true
+        }
     }
     $curDbVal = [BitConverter]::ToSingle($bytes, (Resolve-RipTarget $sections $bytes $dbDispOff))
     if ($curDbVal -ne 60.0) { [Array]::Copy($disp60, 0, $bytes, $dbDispOff, 4); $changed = $true }
@@ -322,8 +364,17 @@ function Get-AutoAdaptedDll([string]$path) {
     # Post-patch in-memory verification
     $vDbTarget = Resolve-RipTarget $sections $bytes $dbDispOff
     $vGainTarget = Resolve-RipTarget $sections $bytes $gainDispOff
-    if ($bytes[$domainPatchOff] -ne 0x74 -or
-        $bytes[$filePatchOff] -ne 0xB3 -or $bytes[$filePatchOff + 1] -ne 0x01 -or
+    $domainOk = if ($domainPatchMode -eq 'jnz') {
+        $bytes[$domainPatchOff] -eq 0x74
+    } else {
+        $bytes[$domainPatchOff] -eq 0xB3 -and $bytes[$domainPatchOff + 1] -eq 0x01
+    }
+    $fileOk = if ($filePatchIsDil) {
+        $bytes[$filePatchOff] -eq 0x40 -and $bytes[$filePatchOff + 1] -eq 0xB7 -and $bytes[$filePatchOff + 2] -eq 0x01
+    } else {
+        $bytes[$filePatchOff] -eq 0xB3 -and $bytes[$filePatchOff + 1] -eq 0x01
+    }
+    if (-not $domainOk -or -not $fileOk -or
         $vDbTarget -lt 0 -or [BitConverter]::ToSingle($bytes, $vDbTarget) -ne 60.0 -or
         [BitConverter]::ToSingle($bytes, $gainImmOff) -ne 1000.0 -or
         $vGainTarget -lt 0 -or [BitConverter]::ToSingle($bytes, $vGainTarget) -ne 1000.0) {
