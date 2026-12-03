@@ -19,8 +19,8 @@
 
 此方法同时安装界面插件和原生增益补丁，精确支持 **Windows x64 的 TeamSpeak 6.0.0-beta5.2、beta5.1、beta5 和 beta4.1**，并在遇到更新的兼容版本时自动通过特征扫描适配，不需要 Java 或 TS6AddonInstaller。
 
-1. 下载并解压 [TS6-Volume-Unlock-One-Click-1.5.0.zip](dist/TS6-Volume-Unlock-One-Click-1.5.0.zip)。
-2. 双击 **`Install-Volume-Unlock.cmd`**。
+1. 下载并解压 [TS6-Volume-Unlock-One-Click-1.5.1.zip](dist/TS6-Volume-Unlock-One-Click-1.5.1.zip)。
+2. 双击 **`Install-Volume-Unlock.cmd`**（或将 **`Launch-TeamSpeak-Unlocked.cmd`** 用作 TeamSpeak 启动快捷方式，在 TeamSpeak 更新后自动重新应用补丁并启动）。
 3. 等待脚本备份 TeamSpeak 文件、安装插件并重启客户端。若界面接口、特征匹配或文件校验未通过，脚本会停止且不修改任何文件。
 
 自定义安装目录可运行：
@@ -38,7 +38,7 @@
 此方法会安装扩展滑块和数值控件，**但不会解除 TeamSpeak 原生 +30 dB 增益限制**。需要实际超过 +30 dB 时，请用方法一。
 
 1. 获取 **3.9.0 或更高版本**的 [TS6AddonInstaller](https://github.com/Exopandora/TS6AddonInstaller)，并安装 Java 17 或更新版本。
-2. 下载 [TS6-Volume-Unlock-UI-Only-1.5.0.zip](dist/TS6-Volume-Unlock-UI-Only-1.5.0.zip)。
+2. 下载 [TS6-Volume-Unlock-UI-Only-1.5.1.zip](dist/TS6-Volume-Unlock-UI-Only-1.5.1.zip)。
 3. 在 TS6AddonInstaller 中选择 TeamSpeak 安装目录，选 **Local Addon**，选择 ZIP，再点击 **Install**。
 4. 重启 TeamSpeak。
 

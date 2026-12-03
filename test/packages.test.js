@@ -58,7 +58,13 @@ test("distribution packages contain exact sources, version data, and required in
   for (const kind of ["One-Click", "UI-Only"]) {
     const entries = readZip(fs.readFileSync(path.join(output, `TS6-Volume-Unlock-${kind}-${addon.version}.zip`)));
     const expected = [...shared];
-    if (kind === "One-Click") expected.push("Install-Volume-Unlock.cmd", "Install-Volume-Unlock.ps1", "config/windows-x64.json");
+    if (kind === "One-Click") {
+      expected.push(
+        "Install-Volume-Unlock.cmd", "Install-Volume-Unlock.ps1",
+        "Launch-TeamSpeak-Unlocked.cmd", "Launch-TeamSpeak-Unlocked.ps1",
+        "config/windows-x64.json"
+      );
+    }
     assert.deepEqual([...entries.keys()].sort(), expected.sort());
     for (const [name, bytes] of entries) assert.deepEqual(bytes, fs.readFileSync(path.join(projectRoot, name)), name);
     assert.equal(JSON.parse(entries.get("addon.json")).version, addon.version);

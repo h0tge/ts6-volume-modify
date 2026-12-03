@@ -17,7 +17,11 @@ $sharedFiles = @(
 foreach ($kind in @('One-Click', 'UI-Only')) {
     $files = $sharedFiles
     if ($kind -eq 'One-Click') {
-        $files += @('Install-Volume-Unlock.cmd', 'Install-Volume-Unlock.ps1', 'config/windows-x64.json')
+        $files += @(
+            'Install-Volume-Unlock.cmd', 'Install-Volume-Unlock.ps1',
+            'Launch-TeamSpeak-Unlocked.cmd', 'Launch-TeamSpeak-Unlocked.ps1',
+            'config/windows-x64.json'
+        )
     }
     $destination = Join-Path $OutputDirectory "TS6-Volume-Unlock-$kind-$($addon.version).zip"
     $stream = [IO.File]::Open($destination, [IO.FileMode]::Create)
