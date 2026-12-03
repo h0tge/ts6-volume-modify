@@ -22,10 +22,13 @@ $TeamSpeakPath = (Resolve-Path -LiteralPath $TeamSpeakPath).Path
 $indexPath = Join-Path $TeamSpeakPath 'html\client_ui\index.html'
 $exePath = Join-Path $TeamSpeakPath 'TeamSpeak.exe'
 
+$addon = Get-Content -LiteralPath (Join-Path $addonRoot 'addon.json') -Raw | ConvertFrom-Json
+$expectedMarker = "ADDON_START v2 $($addon.id) $($addon.version) "
+
 $needsInstall = $true
 if (Test-Path -LiteralPath $indexPath -PathType Leaf) {
     $index = [System.IO.File]::ReadAllText($indexPath, [System.Text.Encoding]::UTF8)
-    if ($index.IndexOf('ADDON_START v2 ts6_volume_unlock', [StringComparison]::Ordinal) -ge 0) {
+    if ($index.IndexOf($expectedMarker, [StringComparison]::Ordinal) -ge 0) {
         $needsInstall = $false
     }
 }

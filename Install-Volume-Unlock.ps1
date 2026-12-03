@@ -494,10 +494,21 @@ try {
     $index = [regex]::Replace($index, $existingAddon, '')
     $headEnd = $index.IndexOf('</head>', [StringComparison]::OrdinalIgnoreCase)
     if ($headEnd -lt 0) { throw 'Could not find the HTML head in index.html.' }
+    $uiScriptNormalized = $uiJavaScript -replace "\r\n?", "`n"
+    $sha256 = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $scriptHash = [Convert]::ToBase64String($sha256.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($uiScriptNormalized)))
+    } finally { $sha256.Dispose() }
+    $cspToken = "'sha256-$scriptHash'"
+    $cspPattern = '(?i)(<meta\s+[^>]*http-equiv="Content-Security-Policy"[^>]*content="[^"]*script-src\s+[^";]+)'
+    if ($index -match $cspPattern -and $Matches[1].IndexOf($cspToken, [StringComparison]::Ordinal) -lt 0) {
+        $index = [regex]::Replace($index, $cspPattern, ('$1 ' + $cspToken), 1)
+    }
+    $headEnd = $index.IndexOf('</head>', [StringComparison]::OrdinalIgnoreCase)
     $installId = [guid]::NewGuid().ToString()
     $nameBase64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($addon.name))
     $injection = '<!-- ADDON_START v2 ' + $addon.id + ' ' + $addon.version + ' "' + $nameBase64 + '" ' + $installId + ' -->' +
-        '<style>' + $uiStyle + '</style><script>' + $uiJavaScript + '</script>' +
+        '<style>' + $uiStyle + '</style><script>' + $uiScriptNormalized + '</script>' +
         '<!-- ADDON_END ' + $installId + ' -->'
     $index = $index.Insert($headEnd, $injection)
     [System.IO.File]::WriteAllText($indexPath, $index, [System.Text.UTF8Encoding]::new($false))

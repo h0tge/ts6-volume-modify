@@ -19,7 +19,7 @@ An unofficial local addon for **TeamSpeak 6.0.0-beta5.2, beta5.1, beta5, and bet
 
 This installs the UI addon and the native gain patches. It supports **TeamSpeak 6.0.0-beta5.2, beta5.1, beta5, and beta4.1 on Windows x64** by exact hash, and falls back to verified signature auto-adaptation on newer compatible builds. It does not need Java or TS6AddonInstaller.
 
-1. Download and extract [TS6-Volume-Unlock-One-Click-1.5.1.zip](dist/TS6-Volume-Unlock-One-Click-1.5.1.zip).
+1. Download and extract [TS6-Volume-Unlock-One-Click-1.5.2.zip](dist/TS6-Volume-Unlock-One-Click-1.5.2.zip).
 2. Double-click **`Install-Volume-Unlock.cmd`** (or use **`Launch-TeamSpeak-Unlocked.cmd`** as your TeamSpeak shortcut so it automatically re-applies the addon whenever TeamSpeak updates).
 3. Wait for the script to back up your TeamSpeak files, install the addon, and restart TeamSpeak. It stops without patching if the UI contract, binary signatures, or checksums cannot be verified.
 
@@ -38,7 +38,7 @@ To verify compatibility without installing or restarting TeamSpeak, run `Install
 This installs the extended slider and controls, **but does not remove TeamSpeak's native +30 dB gain limit**. Choose Method 1 if you need effective gain above +30 dB.
 
 1. Get [TS6AddonInstaller](https://github.com/Exopandora/TS6AddonInstaller) **3.9.0 or later** and Java 17 or later.
-2. Download [TS6-Volume-Unlock-UI-Only-1.5.1.zip](dist/TS6-Volume-Unlock-UI-Only-1.5.1.zip).
+2. Download [TS6-Volume-Unlock-UI-Only-1.5.2.zip](dist/TS6-Volume-Unlock-UI-Only-1.5.2.zip).
 3. In TS6AddonInstaller, select the TeamSpeak installation directory, choose **Local Addon**, select the ZIP, and click **Install**.
 4. Restart TeamSpeak.
 
